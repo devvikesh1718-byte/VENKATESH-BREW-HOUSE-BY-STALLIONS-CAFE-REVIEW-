@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cafe review helper</title>
+<meta name="claude:search" content="A cafe review helper opened from a QR code. A customer taps what they enjoyed, picks one of three suggested review sentences, edits it, then copies it and opens Google to post it.">
+<style>
+:root{color-scheme:light;--bg:#eef4f1;--card:#fff;--ink:#17332d;--soft:#4f6b64;--line:#bfd3cc;--go:#0f6b57;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10211d;--card:#19302a;--ink:#e6f2ee;--soft:#a3beb6;--line:#35564c;--go:#6fd0b5;--on:#0c211b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10211d;--card:#19302a;--ink:#e6f2ee;--soft:#a3beb6;--line:#35564c;--go:#6fd0b5;--on:#0c211b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:24px 18px}
+h1{font:700 2rem/1.15 Georgia,serif;margin:0 0 6px}
+h2{font-size:1.05rem;margin:26px 0 10px}
+p{margin:0;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button,a.go,textarea{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}
+button{cursor:pointer}
+button[aria-pressed="true"]{background:var(--go);border-color:var(--go);color:var(--on)}
+#list button{display:block;width:100%;text-align:left;margin-bottom:8px}
+textarea{width:100%;min-height:110px}
+.main,a.go{display:block;width:100%;text-align:center;margin-top:10px;background:var(--go);border-color:var(--go);color:var(--on);font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1 id="name"></h1>
+<p>Tell others about your visit. It takes under a minute.</p>
+<h2>What did you have or enjoy?</h2>
+<div class="chips" id="items"></div>
+<h2>How was it?</h2>
+<div class="chips" id="moods"></div>
+<div id="step" hidden>
+<h2>Pick a sentence</h2>
+<div id="list"></div>
+<h2>Make it your own</h2>
+<textarea id="text" aria-label="Your review"></textarea>
+<button class="main" id="copy">Copy review</button>
+<a class="go" id="google" target="_blank" rel="noopener">Copy and open Google reviews</a>
+<p id="msg" role="status">Then paste, choose your stars and tap Post.</p>
+</div>
+</main>
+<script>
+// EDIT THESE THREE LINES
+const CAFE = "Our Cafe";
+const REVIEW_LINK = "https://search.google.com/local/writereview?placeid=ChIJLTycdG8jwTsRvYhSZGHeY_4"; // paste your Google "Ask for reviews" link here
+const ITEMS = ["Coffee","Tea","Snacks","Desserts","Friendly staff","Cozy seating","Quick service"];
+
+const MOODS = {
+ "Loved it":["I really enjoyed the {x} here and would happily come back.","Great visit! The {x} stood out for me.","Loved the {x}. I’d recommend this cafe to friends."],
+ "It was okay":["My visit was okay. I tried or noticed the {x}, and there is some room to improve.","An average experience for me with the {x}.","The {x} was fine, though not special this time."],
+ "Not good":["I was disappointed with the {x} on this visit.","My experience with the {x} was not good this time.","I hope the cafe can improve the {x}."]
+};
+const $ = id => document.getElementById(id);
+const picked = new Set(); let mood = "";
+$("name").textContent = CAFE;
+if (REVIEW_LINK) $("google").href = REVIEW_LINK;
+else $("google").onclick = () => { $("msg").textContent = "The cafe’s Google review link has not been added yet."; };
+
+function chip(box, label, click){
+  const b = document.createElement("button");
+  b.textContent = label; b.setAttribute("aria-pressed","false");
+  b.onclick = () => click(b); $(box).appendChild(b);
+}
+ITEMS.forEach(i => chip("items", i, b => {
+  picked.has(i) ? picked.delete(i) : picked.add(i);
+  b.setAttribute("aria-pressed", picked.has(i)); show();
+}));
+Object.keys(MOODS).forEach(m => chip("moods", m, b => {
+  mood = m;
+  [...$("moods").children].forEach(c => c.setAttribute("aria-pressed", c === b)); show();
+}));
+function show(){
+  $("step").hidden = !(mood && picked.size);
+  if ($("step").hidden) return;
+  const a = [...picked].map(s => s.toLowerCase());
+  const x = a.length > 1 ? a.slice(0,-1).join(", ") + " and " + a.at(-1) : a[0];
+  $("list").innerHTML = ""; $("text").value = "";
+  MOODS[mood].forEach(t => {
+    const s = t.replace("{x}", x);
+    chip("list", s, b => {
+      [...$("list").children].forEach(c => c.setAttribute("aria-pressed", c === b));
+      $("text").value = s;
+    });
+  });
+}
+$("google").addEventListener("click", () => { if ($("text").value.trim()) $("copy").click(); });
+$("copy").onclick = async () => {
+  if (!$("text").value.trim()) { $("msg").textContent = "Pick a sentence or write your own first."; return; }
+  try { await navigator.clipboard.writeText($("text").value); $("msg").textContent = "Copied. Now open Google reviews and paste."; }
+  catch(e) { $("text").select(); $("msg").textContent = "Press and hold the text, then choose Copy."; }
+};
+</script>
+</body>
+</html>
